@@ -724,6 +724,18 @@ checkout and build dependencies are unnecessary at runtime. Other Qt/KDE/MLT
 dependencies remain system libraries. API support is disabled at build time by
 default, and the runtime setting also defaults to disabled.
 
+The installer tests a staged editor with `--version` before updating the private
+installation. It checks symbol resolution as well as missing libraries, so
+incompatible dependencies leave the previous installation intact.
+
+After a system Qt update, bundled HttpServer and WebSockets libraries may need
+updating too. If `kdenlive-live --version` reports an undefined symbol containing
+`QtPrivate`, obtain both modules for the exact installed Qt version and rerun
+the installer with their library directory as the second argument. The installed
+Qt version is available from `qtpaths6 --qt-version` or
+`/usr/lib/qt6/bin/qtpaths --qt-version`. Keep the original CMake installation
+prefix as the first argument; the private destination cannot be its own source.
+
 `KDENLIVE_LIVE_BRIDGE=ON` optionally includes the legacy D-Bus adapter. Launch
 with `KDENLIVE_MCP_BRIDGE=1` to expose it. The HTTP server uses the same editing
 engine but does not need the legacy adapter enabled.
@@ -798,6 +810,10 @@ range render. It also covers track tags, `clamp` and the default `sourceOut`,
 and an imported `.kdenlivetitle`, `desktop_clip_replace`, `desktop_clip_fade`,
 `desktop_audio_duck`, a saved frame capture, `desktop_profile_list`,
 `desktop_project_new` and a frame-rate conversion. It takes about a minute.
+
+Run `python3 tests/mcp/install-user-test.py` to test installer checks and updates.
+It needs a C compiler and uses temporary editors and user directories. It checks
+missing libraries, unresolved symbols, and a working installation.
 
 Codex's HTTP configuration fields are documented in its
 [configuration reference](https://developers.openai.com/codex/config-reference).
