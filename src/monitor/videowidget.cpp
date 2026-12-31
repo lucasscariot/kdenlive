@@ -644,6 +644,8 @@ static void onThreadStopped(mlt_properties owner, VideoWidget *self, mlt_event_d
 
 int VideoWidget::setProducer(const QString &file)
 {
+    // The consumer thread reads from the current producer, stop it before releasing the producer
+    haltConsumer();
     if (m_producer) {
         m_producer.reset();
     }
@@ -651,12 +653,6 @@ int VideoWidget::setProducer(const QString &file)
     if (!m_producer || !m_producer->is_valid()) {
         m_producer.reset();
         m_producer = m_blackClip;
-    }
-    if (m_consumer) {
-        // m_consumer->stop();
-        if (!m_consumer->is_stopped()) {
-            m_consumer->stop();
-        }
     }
     int error = reconfigure();
     if (error == 0) {
@@ -682,6 +678,9 @@ int VideoWidget::setProducer(const std::shared_ptr<Mlt::Producer> &producer, boo
         consumerPosition = m_consumer->position();
     }
     pause();
+    // The consumer thread may still be pulling frames from the current producer. Releasing the producer, or
+    // reconnecting the consumer, while it runs is a use after free, so wait for the thread to finish first.
+    const bool wasRunning = haltConsumer();
     m_producer.reset();
     if (producer) {
         m_producer = std::move(producer);
@@ -707,6 +706,8 @@ int VideoWidget::setProducer(const std::shared_ptr<Mlt::Producer> &producer, boo
         if (position != -2) {
             m_proxy->resetPosition();
         }
+    } else if (wasRunning) {
+        restartConsumer();
     }
     m_consumer->set("scrub_audio", 0);
     if (position != -2) {
@@ -1261,6 +1262,16 @@ bool VideoWidget::playZone(int in, int out, bool startFromIn, bool loop, bool zo
     }
     m_isZoneMode = zoneMode;
     m_isLoopMode = loop;
+    return true;
+}
+
+bool VideoWidget::haltConsumer()
+{
+    if (!m_consumer || !m_consumer->is_valid() || m_consumer->is_stopped()) {
+        return false;
+    }
+    m_consumer->purge();
+    m_consumer->stop();
     return true;
 }
 

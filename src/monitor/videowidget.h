@@ -251,6 +251,9 @@ private:
     void resetZoneMode();
     bool initGPUAccel();
     void disableGPUAccel();
+    /** @brief Stop the consumer and wait for its thread, required before releasing the producer it reads from
+     *  @return true if the consumer was running */
+    bool haltConsumer();
     /** @brief Restart consumer, keeping preview scaling settings */
     bool restartConsumer();
     /** @brief Play between in and out
