@@ -111,6 +111,7 @@ public:
     friend class KdenliveTests;
     friend class OtioExport;
     friend class OtioImport;
+    friend class LiveBridge;
 
     bool isClosed{true};
     Q_PROPERTY(QString visibleSequenceName MEMBER m_visibleSequenceName NOTIFY visibleSequenceNameChanged)
