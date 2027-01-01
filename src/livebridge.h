@@ -4,6 +4,7 @@
 */
 #pragma once
 
+#include "undohelper.hpp"
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -117,6 +118,8 @@ private:
     bool guidesFollowRipple() const;
     bool rippleGuides(QPoint zone, std::function<bool()> &undo, std::function<bool()> &redo);
     std::shared_ptr<TimelineItemModel> sharedTimeline() const;
+    /** Non-final insertions leave the timeline duration, which saves and exports use, unchanged: update it now and on undo and redo. */
+    void refreshDuration(Fun &undo, Fun &redo) const;
     /** UNKNOWN_TRACK or TRACK_LOCKED for a track an edit would change, otherwise empty. */
     QJsonObject editableTrack(int trackId) const;
     QList<int> unlockedTracks() const;

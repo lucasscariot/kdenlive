@@ -455,6 +455,7 @@ QJsonObject LiveBridge::replaceClip(const QJsonObject &command)
         undo();
         return error(QStringLiteral("EDIT_REJECTED"), QStringLiteral("Native replacement was rejected; the timeline is unchanged."));
     }
+    refreshDuration(undo, redo);
     pCore->pushUndo(undo, redo, QStringLiteral("Replace clip"));
     QJsonObject result{{"ok", true},
                        {"clipId", newIds.first()},

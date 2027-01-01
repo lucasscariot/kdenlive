@@ -1340,6 +1340,24 @@ try {
   await refresh();
   assert.deepEqual([fileURLToPath(state.documentUrl), state.fps, state.profile.width, state.profile.height, state.counts.tracks], [freshPath, { numerator: 25, denominator: 1 }, 1920, 1080, 5]);
   assert.deepEqual(state.tracks.map(track => track.type), ['audio', 'audio', 'video', 'video', 'video']);
+  // A new project must be saved with the length of its content, which renderers read from the last tractor.
+  const savedFrames = async () => {
+    await edit('desktop_project_save');
+    const [, out] = (await readFile(freshPath, 'utf8')).split('<tractor ').pop().match(/^[^>]* out="([^"]+)"/);
+    const [hours, minutes, seconds] = out.split(':').map(Number);
+    return Math.round((hours * 3600 + minutes * 60 + seconds) * 25);
+  };
+  const emptyFrames = await savedFrames();
+  const freshMedia = (await edit('desktop_media_import', { path: source })).binId;
+  await ok('desktop_media_wait', { timeoutSeconds: 30 });
+  await refresh();
+  const freshClip = (await edit('desktop_clip_insert', { binId: freshMedia, trackId: 'V1', position: 0, sourceIn: 0, sourceOut: 100, media: 'video', linked: false })).clipId;
+  const filledFrames = await savedFrames();
+  assert(Math.abs(filledFrames - 100) <= 1, `New project saved with ${filledFrames} frames instead of 100`);
+  await edit('desktop_undo'); assert.equal(await savedFrames(), emptyFrames, 'Undoing the insertion restores the length');
+  await edit('desktop_redo'); assert.equal(await savedFrames(), filledFrames, 'Redoing the insertion restores the length');
+  await refresh();
+  assert(freshClip >= 0);
   await edit('desktop_track_rename', { trackId: 'V1', name: 'Fresh V1' });
   assert.equal(await rejected('desktop_project_profile', { fps: 30 }), 'PROJECT_MODIFIED');
   await edit('desktop_project_save');

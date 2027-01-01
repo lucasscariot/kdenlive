@@ -1367,6 +1367,19 @@ std::shared_ptr<TimelineItemModel> LiveBridge::sharedTimeline() const
     return std::static_pointer_cast<TimelineItemModel>(m_timeline->shared_from_this());
 }
 
+void LiveBridge::refreshDuration(Fun &undo, Fun &redo) const
+{
+    // The undo stack must not keep a closed timeline alive.
+    const std::weak_ptr<TimelineItemModel> weak = sharedTimeline();
+    Fun refresh = [weak]() {
+        if (auto timeline = weak.lock()) timeline->updateDuration();
+        return true;
+    };
+    refresh();
+    PUSH_LAMBDA(refresh, undo);
+    PUSH_LAMBDA(refresh, redo);
+}
+
 QJsonObject LiveBridge::editableTrack(int trackId) const
 {
     if (!m_timeline->isTrack(trackId)) return error(QStringLiteral("UNKNOWN_TRACK"), QStringLiteral("Track does not exist."));
@@ -1578,7 +1591,7 @@ QJsonObject LiveBridge::insertClip(const QJsonObject &command)
     int id = -1;
     int audioId = -1;
     int groupId = -1;
-    // finalMove=0 keeps native validation without prompting to create audio tracks.
+    // finalMove=0 keeps native validation without prompting to create audio tracks. It also skips the duration update, done below.
     ok = ok && runStep(undo, redo, [&](Fun &u, Fun &r) {
              return m_timeline->requestClipInsertion(QStringLiteral("%1%2/%3/%4")
                                                          .arg(media == QLatin1String("video") ? QStringLiteral("V") : QStringLiteral("A"), binId)
@@ -1602,6 +1615,7 @@ QJsonObject LiveBridge::insertClip(const QJsonObject &command)
         undo();
         return error(QStringLiteral("EDIT_REJECTED"), QStringLiteral("Native insertion rejected the range, track type or collision."));
     }
+    refreshDuration(undo, redo);
     pCore->pushUndo(undo, redo,
                     mode == QLatin1String("insert")      ? QStringLiteral("Insert clip (ripple)")
                     : mode == QLatin1String("overwrite") ? QStringLiteral("Overwrite clip")
