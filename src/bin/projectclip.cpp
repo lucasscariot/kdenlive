@@ -207,7 +207,11 @@ std::shared_ptr<ProjectClip> ProjectClip::construct(const QString &id, const QDo
 
 ProjectClip::~ProjectClip()
 {
-    if (pCore->closing || pCore->currentDoc()->closing) {
+    // A thumbnail request on the image loader thread can hold the last reference to a clip, and release it
+    // after its project was deleted, so there may be no current document any more. On shutdown the project
+    // manager itself may be gone too, so do not look the document up then.
+    const KdenliveDoc *doc = pCore->closing ? nullptr : pCore->currentDoc();
+    if (doc == nullptr || doc->closing) {
         for (auto &p : m_audioProducers) {
             m_effectStack->removeService(p.second);
         }
